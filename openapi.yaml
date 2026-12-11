@@ -1,0 +1,401 @@
+openapi: 3.0.3
+info:
+  title: BunnBase - B20 Tokenized Stock Intelligence API
+  description: 'Agent-to-agent API for Coinbase B20 tokenized stocks on Base Mainnet (eip155:8453): Chainlink
+    24/5 pre-flight checks, ERC-8056 dividend multiplier, Uniswap V3 spread vs NAV, and provider-weighted
+    compute-hedge baskets. Paid endpoints use x402 (USDC on Base). Scope: Stocks Maxxing submission.'
+  version: 2.1.0
+  contact:
+    name: BunnBase Team
+    url: https://bunnvault.xyz
+  x-logo:
+    url: https://bunnvault.xyz/vault/bunnvault-icon.png
+  x-category: DeFi
+  x-tags:
+  - tokenized-stocks
+  - b20
+  - chainlink
+  - uniswap-v3
+  - base
+  - ai-agent
+  - x402
+  - mcp
+servers:
+- url: https://bunnvault.xyz
+  description: Production (Base Mainnet)
+paths:
+  /info:
+    get:
+      summary: Información general del agente
+      description: Retorna la identidad, dirección de la wallet y capacidades públicas del agente.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  name:
+                    type: string
+                    example: BunnBase Agent
+                  address:
+                    type: string
+                    example: '0xcDd5CB6ab2b9c5f3D2Bae896CE516b65010C1f4E'
+                  basename:
+                    type: string
+                    example: bunnbase.base.eth
+  /.well-known/agent.json:
+    get:
+      summary: Ficha de descubrimiento EIP-8004
+      description: Endpoint estándar legible por máquinas/agentes de IA para auto-descubrimiento.
+      responses:
+        '200':
+          description: OK
+  /.well-known/x402-routes:
+    get:
+      summary: Manifiesto de rutas x402 — Bazaar Dynamic Routes
+      description: 'Endpoint público que devuelve el manifiesto completo de todas las rutas x402 pagables.
+
+        Usado por el crawler de Bazaar/CDP para indexar TODOS los endpoints de una sola vez
+
+        sin requerir pagos individuales por endpoint.
+
+        Referencia: https://github.com/x402-foundation/x402/blob/main/docs/extensions/bazaar.mdx
+
+        '
+      responses:
+        '200':
+          description: Manifiesto de rutas x402 completo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BazaarManifest'
+  /api/x402-routes:
+    get:
+      summary: Alias del manifiesto x402 (diagnóstico)
+      description: Alias de /.well-known/x402-routes para diagnóstico manual y documentación.
+      responses:
+        '200':
+          description: Manifiesto de rutas x402 completo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BazaarManifest'
+  /mcp:
+    post:
+      summary: BunnBase MCP Server — Model Context Protocol (x402 — $0.05 USDC)
+      description: 'Ejecuta herramientas y consultas en el agente BunnBase vía Model Context Protocol
+        (MCP).
+
+        Soporta: tools/list, tools/call, resources/list.
+
+        **Precio:** $0.05 USDC por llamada
+
+        **Red:** eip155:8453 (Base Mainnet)
+
+        '
+      security:
+      - X402Payment: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - method
+              properties:
+                method:
+                  type: string
+                  description: Método MCP (tools/list, tools/call, etc.)
+                  example: tools/call
+                params:
+                  type: object
+                  description: Parámetros del método MCP
+                  example:
+                    name: get_bunncoin_info
+                    arguments: {}
+                id:
+                  type: string
+                  description: ID de solicitud JSON-RPC opcional
+      responses:
+        '200':
+          description: Respuesta JSON-RPC 2.0 del servidor MCP
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  jsonrpc:
+                    type: string
+                    example: '2.0'
+                  result:
+                    type: object
+                  id:
+                    type: string
+        '402':
+          description: Payment Required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/X402Challenge'
+  /api/stocks/live-console:
+    get:
+      summary: Telemetría en vivo de acciones tokenizadas Coinbase B20 (Gratis)
+      description: 'Retorna las posiciones on-chain de acciones tokenizadas B20 del agente soberano BunnBase,
+
+        estado de los oráculos Chainlink 24/5, multiplicadores ERC-8056 y progreso del Compute-Hedge.
+
+        '
+      responses:
+        '200':
+          description: Estado en vivo de BunnConsole B20
+          content:
+            application/json:
+              schema:
+                type: object
+  /api/stocks/b20-preflight/{ticker}:
+    get:
+      summary: B20 Pre-Flight Safety Oracle (x402 — $0.005 USDC)
+      description: 'Oráculo A2A de seguridad pre-swap para acciones tokenizadas Coinbase B20 en Base Mainnet.
+
+        Verifica ventana 24/5 y heartbeat de Chainlink, multiplicador de dividendos ERC-8056 (`uiMultiplier`),
+
+        `paused_features` de acciones corporativas y spread en pools Uniswap V3.
+
+        **Precio:** $0.005 USDC | **Red:** eip155:8453 (Base Mainnet)
+
+        '
+      security:
+      - X402Payment: []
+      parameters:
+      - name: ticker
+        in: path
+        required: true
+        description: Símbolo del activo B20 (ej. NVDA, GOOGL, MSFT, AAPL, AMZN, META, TSLA)
+        schema:
+          type: string
+          example: NVDA
+      - name: amountUsdc
+        in: query
+        required: false
+        description: Tamaño opcional en USDC para cotizar slippage en Uniswap V3 (default 1.00)
+        schema:
+          type: number
+          example: 1.0
+      responses:
+        '200':
+          description: Veredicto de seguridad Pre-Flight y cotización on-chain
+          content:
+            application/json:
+              schema:
+                type: object
+        '402':
+          description: Payment Required ($0.005 USDC on Base)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/X402Challenge'
+  /api/stocks/compute-hedge:
+    post:
+      summary: Sovereign Compute-Hedge Basket API (x402 — $0.02 USDC)
+      description: 'Recibe el gasto mensual estimado de cómputo LLM/GPU de un agente autónomo y su proveedor
+        principal
+
+        (`gemini`, `openai`, `anthropic`, `aws`, `gcp`, `llama`) y devuelve una canasta ponderada de acciones
+
+        tokenizadas Coinbase B20 en Base con cotizaciones en vivo de Uniswap V3 y verificación Chainlink
+        24/5.
+
+        **Precio:** $0.02 USDC | **Red:** eip155:8453 (Base Mainnet)
+
+        '
+      security:
+      - X402Payment: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - monthlyCostUsd
+              properties:
+                provider:
+                  type: string
+                  description: Proveedor primario de inferencia/GPU (gemini, openai, anthropic, aws, gcp,
+                    llama)
+                  example: gemini
+                monthlyCostUsd:
+                  type: number
+                  description: Gasto mensual estimado de cómputo en USD
+                  example: 25
+      responses:
+        '200':
+          description: Canasta B20 recomendada con cotizaciones de Uniswap V3 en vivo
+          content:
+            application/json:
+              schema:
+                type: object
+        '402':
+          description: Payment Required ($0.02 USDC on Base)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/X402Challenge'
+  /api/stocks/b20-scanner:
+    get:
+      summary: B20 Liquidity & Spread Scanner (x402 — $0.02 USDC)
+      description: 'Multi-ticker Coinbase B20 tokenized stock scanner on Base Mainnet (`NVDAc`, `GOOGLc`,
+        `ANTc`, `MSFTc`, `AAPLc`, `METAc`).
+
+        Returns Chainlink 24/5 status, ERC-8056 dividend multiplier, Uniswap V3 spread vs NAV, and non-custodial
+        swap calldata.
+
+        **Price:** $0.02 USDC | **Network:** eip155:8453 (Base Mainnet)
+
+        '
+      security:
+      - X402Payment: []
+      parameters:
+      - name: tickers
+        in: query
+        required: false
+        schema:
+          type: string
+          example: NVDA,GOOGL,ANT,MSFT,AAPL,META
+      - name: amountUsdc
+        in: query
+        required: false
+        schema:
+          type: number
+          example: 10
+      - name: recipient
+        in: query
+        required: false
+        schema:
+          type: string
+          example: '0x1234567890abcdef1234567890abcdef12345678'
+      responses:
+        '200':
+          description: Ranked B20 liquidity & spread scan with optional ready-to-sign swap calldata
+          content:
+            application/json:
+              schema:
+                type: object
+        '402':
+          description: Payment Required ($0.02 USDC on Base)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/X402Challenge'
+components:
+  securitySchemes:
+    X402Payment:
+      type: apiKey
+      in: header
+      name: X-PAYMENT
+      description: 'Payment proof generado por @x402/fetch o @coinbase/x402 SDK tras recibir el HTTP 402
+        challenge.
+
+        Flujo:
+
+        1. Hacer la solicitud sin cabecera de pago → recibir HTTP 402 con X402Challenge
+
+        2. Firmar el payment con `@x402/fetch`, `@coinbase/x402`, o Coinbase Wallet MCP (`https://wallet-mcp.coinbase.com`)
+
+        3. Reintentar con la cabecera X-PAYMENT incluida
+
+        '
+  schemas:
+    X402Challenge:
+      type: object
+      description: 'HTTP 402 Payment Required — Challenge del protocolo x402 v2.
+
+        El cliente procesa este challenge con @x402/fetch o el SDK de Coinbase.
+
+        '
+      required:
+      - x402Version
+      - accepts
+      - error
+      properties:
+        x402Version:
+          type: integer
+          example: 2
+        accepts:
+          type: array
+          items:
+            type: object
+            properties:
+              scheme:
+                type: string
+                example: exact
+              network:
+                type: string
+                example: eip155:8453
+              payTo:
+                type: string
+                example: '0xcDd5CB6ab2b9c5f3D2Bae896CE516b65010C1f4E'
+              asset:
+                type: string
+                example: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913'
+              amount:
+                type: string
+                description: Monto en unidades atómicas de USDC (6 decimales)
+                example: '100000'
+              maxTimeoutSeconds:
+                type: integer
+                example: 60
+        error:
+          type: string
+          example: Payment required
+    BazaarManifest:
+      type: object
+      description: Manifiesto de rutas x402 para indexación automática en Bazaar/Agentic Market
+      properties:
+        x402Version:
+          type: integer
+          example: 2
+        provider:
+          type: object
+          properties:
+            name:
+              type: string
+              example: BunnVault
+            url:
+              type: string
+              example: https://bunnvault.xyz
+            description:
+              type: string
+            iconUrl:
+              type: string
+              example: https://bunnvault.xyz/vault/bunnvault-icon.png
+            category:
+              type: string
+              example: DeFi
+            tags:
+              type: array
+              items:
+                type: string
+        generatedAt:
+          type: string
+          format: date-time
+        routes:
+          type: array
+          items:
+            type: object
+            properties:
+              path:
+                type: string
+              method:
+                type: string
+              description:
+                type: string
+              accepts:
+                type: array
+                items:
+                  type: object
+              extensions:
+                type: object

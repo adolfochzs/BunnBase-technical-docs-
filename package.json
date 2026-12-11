@@ -1,0 +1,17 @@
+{
+  "name": "bunnbase-os",
+  "version": "1.0.0",
+  "description": "BunnBase: autonomous compute-hedged agent on Base using Coinbase B20 tokenized stocks (Stocks Maxxing submission)",
+  "private": false,
+  "type": "commonjs",
+  "dependencies": {
+    "@coinbase/cdp-sdk": "^1.48.2",
+    "@modelcontextprotocol/sdk": "^1.13.0",
+    "@x402/core": "latest",
+    "@x402/evm": "latest",
+    "@x402/express": "latest",
+    "@x402/extensions": "latest",
+    "viem": "^2.48.8",
+    "zod": "^3.24.0"
+  }
+}
